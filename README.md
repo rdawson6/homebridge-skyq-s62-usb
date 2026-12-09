@@ -30,6 +30,16 @@ Each Sky Q box is polled every 15 seconds (configurable). When the channel or pr
 
 The S6.2 touch screen displays this information exactly as it did with the original Sky RS232 output.
 
+### Recordings
+
+When a box (or a Sky Q Mini) plays a recording, Sky Q reports `file://pvr/<id>` instead of a live channel. The plugin looks the recording up on the box's REST API (`/as/pvr/details/<id>`, port 9006) and shows:
+
+- The channel it was recorded from
+- The title, prefixed `Rec: `
+- The recording's synopsis and original broadcast time
+
+The box doesn't report the playback position, so the panel can't show elapsed time. If the lookup fails, the panel shows "Recording" rather than the last live programme.
+
 ---
 
 ## Hardware required
@@ -177,7 +187,7 @@ Then log out and back in. The Homebridge user needs to be in the `dialout` group
 
 **Sky Q UPnP API** — reverse engineered by Liam Gladdy at https://gladdy.uk/blog/2017/03/13/skyq-upnp-rest-and-websocket-api-interfaces/
 
-**Built with Kiro AI** — https://kiro.dev
+**Built with Kiro AI** — https://kiro.dev. Kiro wrote the plugin, including the Gnome packet builder, serial reconnection and recording support, testing each change against the live Sky Q boxes.
 
 ---
 

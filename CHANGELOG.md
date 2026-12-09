@@ -1,4 +1,10 @@
 # Changelog
+## [1.2.0] - 2026-12-09
+### Added
+- **Recordings now show on the S6.2 panel.** When a Sky Q box or Mini plays a recording, the plugin looks it up on the box (`/as/pvr/details/<id>`) and sends the recorded channel, the title (prefixed `Rec: `), the synopsis and the original broadcast time. Previously the panel kept showing the last live programme.
+- If the recording can't be looked up, the panel shows a plain "Recording" screen instead of stale live data
+### Fixed
+- Recording playback is now detected from the `file://pvr/<id>` URI that Sky Q actually reports (the plugin only checked for `pvr://`, which Sky Q doesn't use)
 
 ## [1.1.0] - 2026-08-13
 

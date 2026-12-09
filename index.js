@@ -126,11 +126,28 @@ var SkyQClient = {
       if (!uri || uri === "") return callback(null, { sid: null, standby: true });
       var hm = uri.match(/xsi:\/\/([0-9a-fA-F]+)/);
       if (hm) return callback(null, { sid: parseInt(hm[1], 16), standby: false });
-      if (uri.startsWith("pvr://")) return callback(null, { sid: null, standby: false, pvr: true });
+      // Recording playback: Sky Q reports file://pvr/<hex id>; the REST API
+      // knows the same recording as "P" + lower-case hex (e.g. P2903a123).
+      var pm = uri.match(/^(?:file|pvr):\/\/(?:pvr\/)?([0-9a-fA-F]+)/);
+      if (pm) return callback(null, { sid: null, standby: false, pvr: true, pvrId: "P" + pm[1].toLowerCase() });
       callback(null, { sid: null, standby: false });
     });
   },
 
+  getRecording: function(ip, pvrId, callback) {
+    this._getJSON(ip, "pvr/details/" + encodeURIComponent(pvrId), function(err, data) {
+      if (err) return callback(err);
+      var d = data && data.details;
+      if (!d || !d.t) return callback(new Error("No details for " + pvrId));
+      callback(null, {
+        title:         String(d.t || ""),
+        synopsis:      String(d.sy || ""),
+        channelNumber: String(d.c || ""),
+        channelName:   String(d.cn || ""),
+        startTime:     d.st ? _formatTime(new Date(d.st * 1000)) : ""
+      });
+    });
+  },
   getChannelMap: function(ip, callback) {
     this._getJSON(ip, "services/4/1", function(err, data) {
       if (err) return callback(err);
@@ -339,7 +356,11 @@ SkyQUSBBridge.prototype._poll = function() {
       self._send(GnomePacket.powerState(result.standby));
     }
 
-    if (result.standby || result.pvr || !result.sid) {
+    if (result.pvr && result.pvrId) {
+      self._showRecording(result.pvrId);
+      return;
+    }
+    if (result.standby || !result.sid) {
       self._schedulePoll();
       return;
     }
@@ -370,6 +391,28 @@ SkyQUSBBridge.prototype._poll = function() {
   });
 };
 
+/* Recording playback. Shows the recording's channel, title (prefixed
+   RECORDING_PREFIX), synopsis and original broadcast time. Looked up once per
+   recording; if the lookup fails the panel shows a plain "Recording" screen so
+   it doesn't keep displaying a stale live programme. */
+var RECORDING_PREFIX = "Rec: ";
+SkyQUSBBridge.prototype._showRecording = function(pvrId) {
+  var self = this;
+  var key = "pvr:" + pvrId;
+  if (self._lastSID === key) { self._schedulePoll(); return; }
+  SkyQClient.getRecording(self.skyq_ip, pvrId, function(err, rec) {
+    if (err) {
+      self.log("[" + self.name + "] Recording lookup failed (" + pvrId + "): " + err.message);
+      rec = { title: "", synopsis: "", channelNumber: "", channelName: "Recording", startTime: "" };
+    }
+    self._lastSID  = key;
+    self._lastProg = rec.title;
+    var title = rec.title ? RECORDING_PREFIX + rec.title : "";
+    self.log("[" + self.name + "] Now: recording " + (rec.channelNumber ? "CH" + rec.channelNumber + " " : "") + rec.channelName + (title ? " — " + title : ""));
+    self._send(GnomePacket.nowPlaying(rec.channelNumber, rec.channelName, _formatTime(new Date()), rec.startTime, title, rec.synopsis));
+    self._schedulePoll();
+  });
+};
 SkyQUSBBridge.prototype._send = function(packet) {
   var self = this;
 
