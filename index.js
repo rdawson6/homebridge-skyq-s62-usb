@@ -295,6 +295,11 @@ SkyQUSBBridge.prototype._openPort = function() {
 
     self._portReady = true;
     self.log("[" + self.name + "] Serial " + self.portPath + " open at " + self.baudRate + " baud");
+    // Anything sent before the port opened was dropped, so clear change
+    // detection and let the next poll resend the current screen.
+    self._lastStandby = null;
+    self._lastSID     = null;
+    self._lastProg    = null;
 
     self._port.on("error", function(err) {
       self.log("[" + self.name + "] Serial error: " + err.message);
